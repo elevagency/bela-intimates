@@ -46,16 +46,10 @@
   function montarTopo() {
     const c = estado.config;
     document.title = `${c.nomeLoja || 'Bela Intimates'} | Loja virtual`;
-    $('#faixaTexto').textContent = `${c.avisoRetirada || 'Somente retirada na loja.'}  ${c.cidade ? '· ' + c.cidade : ''}`;
     const marca = $('#marca');
     if (fotoSegura(c.logo)) marca.replaceChildren(el('img', { src: fotoSegura(c.logo), alt: c.nomeLoja, class: 'marca-img' }));
-    const hero = $('#hero');
-    // Topo enxuto: só os três selos (pedido da dona em 07/12).
-    hero.replaceChildren(el('h1', { class: 'sr' }, c.nomeLoja || 'Bela Intimates'),
-      el('div', { class: 'hero-selos' },
-        el('span', {}, el('i', {}, icone('store', 16)), 'Retirada na loja'),
-        el('span', {}, el('i', {}, icone('whatsapp', 16)), 'Pedido pelo WhatsApp'),
-        el('span', {}, el('i', {}, icone('shield', 16)), 'Embalagem discreta')));
+    // Topo limpo: só a marca, a busca e a sacola (pedido da dona em 07/12).
+    $('#tituloLoja').textContent = c.nomeLoja || 'Bela Intimates';
   }
 
   function montarCats() {
@@ -186,7 +180,7 @@
               qtd,
               el('button', { 'aria-label': 'Mais', onclick: () => { estado.aberto.q = Math.min(10, estado.aberto.q + 1); qtd.textContent = estado.aberto.q; atualizarBotao(); } }, icone('plus', 16)))),
           p.descricao ? el('p', { class: 'desc' }, p.descricao) : null,
-          el('div', { class: 'retirada-box' }, icone('store', 18), el('div', {}, el('strong', {}, 'Retirada na loja'), el('span', {}, `${estado.config.endereco || ''}${estado.config.cidade ? ', ' + estado.config.cidade : ''}. Não fazemos entrega.`))),
+          el('div', { class: 'retirada-box' }, icone('truck', 18), el('div', {}, el('strong', {}, textoEntrega()), el('span', {}, `Ou retire na loja: ${estado.config.endereco || ''}${estado.config.cidade ? ', ' + estado.config.cidade : ''}.`))),
           el('div', { class: 'folha-acoes' },
             btAdd,
             el('div', { class: 'folha-sec' },
@@ -225,30 +219,59 @@
       return { ...i, p, disponivel: !!(v && v.d), preco: preco(p) };
     }).filter(Boolean);
   }
+  // ---------- entrega ----------
+  function textoEntrega() {
+    const r = regraEntrega();
+    if (!r.ativa) return 'Retirada na loja';
+    return r.minimo ? `Entregamos em compras a partir de ${fmt.dinheiro(r.minimo)}` : 'Entregamos o seu pedido';
+  }
+  function regraEntrega() {
+    const c = estado.config;
+    return { ativa: c.entregaAtiva !== 'não', minimo: Math.max(0, Number(c.entregaMinimo || 0)), taxa: Math.max(0, Number(c.taxaEntrega || 0)) };
+  }
+  function totalSacola() { return itensSacola().filter((i) => i.disponivel).reduce((s, i) => s + i.preco * i.q, 0); }
+  // Barra que mostra quanto falta para liberar a entrega.
+  function barraEntrega(total, compacta) {
+    const r = regraEntrega();
+    if (!r.ativa || !r.minimo) return null;
+    const falta = Math.max(0, r.minimo - total), pct = Math.min(100, Math.round((total / r.minimo) * 100));
+    return el('div', { class: `barra-entrega ${falta ? '' : 'ok'} ${compacta ? 'compacta' : ''}` },
+      el('div', { class: 'barra-entrega-txt' }, icone(falta ? 'truck' : 'check', compacta ? 15 : 17),
+        falta ? el('span', {}, 'Faltam ', el('b', {}, fmt.dinheiro(falta)), ' para liberar a entrega') : el('span', {}, el('b', {}, 'Entrega liberada'), r.taxa ? ` · taxa de ${fmt.dinheiro(r.taxa)}` : ' para o seu pedido')),
+      el('div', { class: 'barra-entrega-trilho' }, el('i', { style: `width:${pct}%` })));
+  }
+
   function contarSacola() {
     const n = estado.sacola.reduce((s, i) => s + i.q, 0);
     const b = $('#contSacola'); b.textContent = n; b.hidden = !n;
     const f = $('#sacolaFlutuante');
-    const total = itensSacola().reduce((s, i) => s + i.preco * i.q, 0);
+    const total = totalSacola();
     f.hidden = !n;
-    f.replaceChildren(icone('bag', 20), el('span', {}, `${n} ${n === 1 ? 'item' : 'itens'}`), el('strong', {}, fmt.dinheiro(total)), el('span', { class: 'seta' }, 'Ver sacola'));
+    f.replaceChildren(
+      el('div', { class: 'flutuante-linha' }, icone('bag', 20), el('span', {}, `${n} ${n === 1 ? 'item' : 'itens'}`), el('strong', {}, fmt.dinheiro(total)), el('span', { class: 'seta' }, 'Ver sacola')),
+      barraEntrega(total, true) || '');
   }
+
+  function lerCliente() { try { return JSON.parse(localStorage.getItem(CONEXAO.chave('cliente')) || '{}') || {}; } catch { return {}; } }
 
   function abrirSacola() {
     const g = $('#gaveta');
     const itens = itensSacola();
-    const total = itens.filter((i) => i.disponivel).reduce((s, i) => s + i.preco * i.q, 0);
+    const total = totalSacola();
     const c = estado.config;
+    const regra = regraEntrega();
     const pagamentos = String(c.pagamentos || 'Pix').split(',').map((s) => s.trim()).filter(Boolean);
-    const dados = (() => { try { return JSON.parse(localStorage.getItem(CONEXAO.chave('cliente')) || '{}'); } catch { return {}; } })();
+    const dados = lerCliente();
     let pagamento = dados.pagamento && pagamentos.includes(dados.pagamento) ? dados.pagamento : pagamentos[0];
+    const podeEntregar = regra.ativa && total >= regra.minimo;
+    let modo = podeEntregar && dados.modo !== 'retirada' ? 'entrega' : 'retirada';
 
     const corpo = el('div', { class: 'gaveta-corpo' });
     if (!itens.length) {
       corpo.append(el('div', { class: 'sacola-vazia' }, icone('bag', 40), el('h3', {}, 'Sua sacola está vazia'), el('p', {}, 'Escolha suas peças favoritas e elas aparecem aqui.'),
         el('button', { class: 'bt-principal', onclick: fecharFolhas }, 'Ver produtos')));
     } else {
-      corpo.append(el('ul', { class: 'itens' }, ...itens.map((i) => el('li', { class: i.disponivel ? '' : 'indisp' },
+      corpo.append(barraEntrega(total) || '', el('ul', { class: 'itens' }, ...itens.map((i) => el('li', { class: i.disponivel ? '' : 'indisp' },
         el('div', { class: 'item-foto' }, fotoDe(i.p)),
         el('div', { class: 'item-txt' },
           el('strong', {}, i.p.nome),
@@ -259,25 +282,54 @@
           el('span', {}, i.q),
           el('button', { 'aria-label': 'Mais', onclick: () => mudarQtd(i, 1) }, icone('plus', 15)))))));
 
-      const fNome = el('input', { id: 'fNome', autocomplete: 'name', required: true, maxlength: 80, value: dados.nome || '', placeholder: 'Como você se chama?' });
+      // Cadastro da cliente: fica salvo no aparelho e na loja, então na próxima compra já vem preenchido.
+      const fNome = el('input', { id: 'fNome', autocomplete: 'name', maxlength: 80, value: dados.nome || '', placeholder: 'Nome e sobrenome' });
       const fWhats = el('input', { id: 'fWhats', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, value: dados.whatsapp || '', placeholder: '(88) 9 9999-9999' });
-      const fObs = el('textarea', { id: 'fObs', rows: 2, maxlength: 300, placeholder: 'Ex.: passo amanhã à tarde' });
-      const fCiente = el('input', { type: 'checkbox', id: 'fCiente' });
+      const fRua = el('input', { id: 'fRua', autocomplete: 'street-address', maxlength: 120, value: dados.rua || '', placeholder: 'Rua e número' });
+      const fBairro = el('input', { id: 'fBairro', maxlength: 60, value: dados.bairro || '', placeholder: 'Bairro' });
+      const fRef = el('input', { id: 'fRef', maxlength: 80, value: dados.referencia || '', placeholder: 'Ponto de referência (opcional)' });
+      const fObs = el('textarea', { id: 'fObs', rows: 2, maxlength: 300, placeholder: 'Ex.: entregar depois das 17h' });
+      const blocoEndereco = el('div', { class: 'bloco-endereco' }, el('label', { for: 'fRua' }, 'Endereço de entrega'), fRua, el('div', { class: 'duas' }, fBairro, fRef));
+      const blocoRetirada = el('div', { class: 'aviso-retirada' }, icone('store', 22),
+        el('div', {}, el('strong', {}, 'Retirar na loja'),
+          el('span', {}, `${c.endereco || ''}${c.referencia ? ' (' + c.referencia + ')' : ''}, ${c.cidade || ''}.`),
+          el('span', {}, `Separamos o seu pedido por até ${c.prazoReserva || 2} dias.`)));
+      const totalBox = el('div', { class: 'total' });
+      const rotPag = el('p', { class: 'rotulo' });
+      const opEntrega = el('button', { type: 'button', class: 'modo', disabled: !podeEntregar, onclick: () => escolher('entrega') },
+        icone('truck', 22), el('strong', {}, 'Entrega'),
+        el('small', {}, !regra.ativa ? 'Indisponível agora' : podeEntregar ? (regra.taxa ? `Taxa ${fmt.dinheiro(regra.taxa)}` : 'Grátis') : `A partir de ${fmt.dinheiro(regra.minimo)}`));
+      const opRetirada = el('button', { type: 'button', class: 'modo', onclick: () => escolher('retirada') }, icone('store', 22), el('strong', {}, 'Retirar na loja'), el('small', {}, 'Sem taxa'));
+      function escolher(m) {
+        modo = m;
+        opEntrega.classList.toggle('sel', m === 'entrega'); opRetirada.classList.toggle('sel', m === 'retirada');
+        blocoEndereco.hidden = m !== 'entrega'; blocoRetirada.hidden = m !== 'retirada';
+        rotPag.textContent = m === 'entrega' ? 'Como prefere pagar na entrega?' : 'Como prefere pagar na retirada?';
+        const taxa = m === 'entrega' ? regra.taxa : 0;
+        totalBox.replaceChildren(
+          taxa ? el('div', { class: 'total-linha' }, el('span', {}, 'Produtos'), el('span', {}, fmt.dinheiro(total))) : '',
+          taxa ? el('div', { class: 'total-linha' }, el('span', {}, 'Entrega'), el('span', {}, fmt.dinheiro(taxa))) : '',
+          el('div', { class: 'total-final' }, el('span', {}, 'Total'), el('strong', {}, fmt.dinheiro(total + taxa))));
+      }
       const pags = el('div', { class: 'chips' }, ...pagamentos.map((pg) => el('button', { type: 'button', class: `chip ${pg === pagamento ? 'sel' : ''}`, onclick: (ev) => { pagamento = pg; $$('.chip', pags).forEach((b) => b.classList.toggle('sel', b === ev.currentTarget)); } }, pg)));
-      const btEnviar = el('button', { class: 'bt-whats', type: 'submit' }, icone('whatsapp', 20), 'Enviar pedido pelo WhatsApp');
-      const form = el('form', { class: 'checkout', onsubmit: (ev) => { ev.preventDefault(); enviarPedido({ nome: fNome.value, whatsapp: fWhats.value, obs: fObs.value, pagamento, ciente: fCiente.checked }, btEnviar); } },
-        el('div', { class: 'aviso-retirada' }, icone('store', 22),
-          el('div', {}, el('strong', {}, 'Somente retirada na loja'),
-            el('span', {}, `Não fazemos entrega. Retire em: ${c.endereco || ''}${c.referencia ? ' (' + c.referencia + ')' : ''}, ${c.cidade || ''}.`),
-            el('span', {}, `Separamos o seu pedido por até ${c.prazoReserva || 2} dias.`))),
-        el('label', { for: 'fNome' }, 'Seu nome'), fNome,
-        el('label', { for: 'fWhats' }, 'Seu WhatsApp (opcional)'), fWhats,
-        el('p', { class: 'rotulo' }, 'Como prefere pagar na retirada?'), pags,
+      const btEnviar = el('button', { class: 'bt-whats', type: 'submit' }, icone('whatsapp', 20), 'Finalizar pelo WhatsApp');
+      const form = el('form', { class: 'checkout', onsubmit: (ev) => {
+        ev.preventDefault();
+        enviarPedido({ nome: fNome.value, whatsapp: fWhats.value, rua: fRua.value, bairro: fBairro.value, referencia: fRef.value, obs: fObs.value, pagamento, modo }, btEnviar);
+      } },
+        el('h3', { class: 'checkout-tit' }, 'Como quer receber?'),
+        el('div', { class: 'modos' }, opEntrega, opRetirada),
+        blocoEndereco, blocoRetirada,
+        el('h3', { class: 'checkout-tit' }, 'Seus dados'),
+        el('p', { class: 'mini-nota esq' }, dados.nome ? 'Seus dados já estão salvos. Confira e siga.' : 'Cadastro rápido: fica salvo para as próximas compras.'),
+        el('label', { for: 'fNome' }, 'Nome'), fNome,
+        el('label', { for: 'fWhats' }, 'WhatsApp'), fWhats,
+        rotPag, pags,
         el('label', { for: 'fObs' }, 'Observação (opcional)'), fObs,
-        el('label', { class: 'ciente' }, fCiente, el('span', {}, 'Entendi que vou retirar o pedido na loja.')),
-        el('div', { class: 'total' }, el('span', {}, 'Total'), el('strong', {}, fmt.dinheiro(total))),
+        totalBox,
         btEnviar,
         el('p', { class: 'mini-nota' }, 'O WhatsApp abre com o pedido pronto. É só tocar em enviar.'));
+      escolher(modo);
       corpo.append(form);
     }
     g.replaceChildren(
@@ -299,17 +351,22 @@
   async function enviarPedido(f, bt) {
     const c = estado.config;
     const nome = f.nome.trim();
+    const whats = f.whatsapp.replace(/\D/g, '');
+    const rua = f.rua.trim(), bairro = f.bairro.trim(), referencia = f.referencia.trim();
+    if (f.modo === 'entrega' && rua.length < 5) { aviso('Informe a rua e o número para a entrega.'); $('#fRua').focus(); return; }
+    if (f.modo === 'entrega' && bairro.length < 2) { aviso('Informe o bairro.'); $('#fBairro').focus(); return; }
     if (nome.length < 2) { aviso('Informe o seu nome.'); $('#fNome').focus(); return; }
-    if (!f.ciente) { aviso('Confirme que vai retirar na loja.'); $('#fCiente').focus(); return; }
+    if (whats.length < 10) { aviso('Informe o seu WhatsApp com DDD.'); $('#fWhats').focus(); return; }
     const itens = itensSacola();
     if (itens.some((i) => !i.disponivel)) { aviso('Remova os itens esgotados da sacola.'); return; }
-    try { localStorage.setItem(CONEXAO.chave('cliente'), JSON.stringify({ nome, whatsapp: f.whatsapp, pagamento: f.pagamento })); } catch { /* ok */ }
+    try { localStorage.setItem(CONEXAO.chave('cliente'), JSON.stringify({ nome, whatsapp: f.whatsapp, rua, bairro, referencia, pagamento: f.pagamento, modo: f.modo })); } catch { /* ok */ }
+    const endereco = f.modo === 'entrega' ? [rua, bairro, referencia ? `Ref.: ${referencia}` : ''].filter(Boolean).join(' · ') : '';
     bt.disabled = true; bt.classList.add('carregando');
     // Abre a janela já no clique (o celular bloqueia janelas abertas depois de uma espera).
     const janela = window.open('', '_blank');
     let r;
     try {
-      r = await API.chamar('pedido', { cliente: nome, whatsapp: f.whatsapp, obs: f.obs, pagamento: f.pagamento, itens: itens.map((i) => ({ id: i.id, k: i.k, q: i.q })) });
+      r = await API.chamar('pedido', { cliente: nome, whatsapp: whats, obs: f.obs, pagamento: f.pagamento, modo: f.modo, endereco, itens: itens.map((i) => ({ id: i.id, k: i.k, q: i.q })) });
     } catch (e) {
       if (janela) janela.close();
       bt.disabled = false; bt.classList.remove('carregando');
@@ -317,34 +374,39 @@
       if (/mudaram|saiu/.test(e.message)) recarregarCatalogo();
       return;
     }
+    const entrega = r.modo === 'entrega';
     const linhas = r.itens.map((i) => `- ${i.q}x ${i.nome}${i.k !== 'Único' ? ` (${i.k})` : ''}: ${fmt.dinheiro(i.preco * i.q)}`);
     const texto = [
       `Olá! Quero fazer um pedido na ${c.nomeLoja}.`, '',
       `*Pedido ${r.codigo}*`, ...linhas, '',
-      `*Total: ${fmt.dinheiro(r.total)}*`,
+      r.taxa ? `Entrega: ${fmt.dinheiro(r.taxa)}` : '',
+      `*Total: ${fmt.dinheiro(r.total + (r.taxa || 0))}*`, '',
       `Nome: ${nome}`,
-      `Pagamento na retirada: ${f.pagamento}`,
-      f.obs ? `Observação: ${f.obs.trim()}` : '',
-      '', 'Vou retirar na loja.'
-    ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
+      entrega ? `*Entrega:* ${endereco}` : '*Vou retirar na loja.*',
+      `Pagamento ${entrega ? 'na entrega' : 'na retirada'}: ${f.pagamento}`,
+      f.obs ? `Observação: ${f.obs.trim()}` : ''
+    ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
     const url = linkWhats(c.whatsapp, texto);
     if (janela) janela.location.href = url; else location.href = url;
     estado.sacola = []; gravarSacola();
-    mostrarSucesso(r, url);
+    mostrarSucesso(r, url, endereco);
   }
 
-  function mostrarSucesso(r, url) {
+  function mostrarSucesso(r, url, endereco) {
     const c = estado.config;
+    const entrega = r.modo === 'entrega';
     $('#gaveta').replaceChildren(
       el('div', { class: 'gaveta-topo' }, el('h2', {}, 'Pedido feito'), el('button', { class: 'fechar', 'aria-label': 'Fechar', onclick: fecharFolhas }, icone('x', 22))),
       el('div', { class: 'gaveta-corpo sucesso' },
         el('div', { class: 'sucesso-ic' }, icone('check', 34)),
         el('h3', {}, `Pedido ${r.codigo}`),
-        el('p', {}, 'Agora é só enviar a mensagem no WhatsApp. A loja confirma e separa as peças para você.'),
+        el('p', {}, entrega ? 'Agora é só enviar a mensagem no WhatsApp. A loja confirma e combina a entrega com você.' : 'Agora é só enviar a mensagem no WhatsApp. A loja confirma e separa as peças para você.'),
         el('a', { class: 'bt-whats', href: url, target: '_blank', rel: 'noopener' }, icone('whatsapp', 20), 'Abrir o WhatsApp de novo'),
-        el('div', { class: 'aviso-retirada' }, icone('pin', 22), el('div', {}, el('strong', {}, 'Onde retirar'),
-          el('span', {}, `${c.endereco}${c.referencia ? ' (' + c.referencia + ')' : ''}, ${c.cidade}`), el('span', {}, c.horario || ''),
-          el('a', { href: linkMapa(), target: '_blank', rel: 'noopener', class: 'link' }, 'Como chegar'))),
+        entrega
+          ? el('div', { class: 'aviso-retirada' }, icone('truck', 22), el('div', {}, el('strong', {}, 'Entrega em'), el('span', {}, endereco)))
+          : el('div', { class: 'aviso-retirada' }, icone('pin', 22), el('div', {}, el('strong', {}, 'Onde retirar'),
+            el('span', {}, `${c.endereco}${c.referencia ? ' (' + c.referencia + ')' : ''}, ${c.cidade}`), el('span', {}, c.horario || ''),
+            el('a', { href: linkMapa(), target: '_blank', rel: 'noopener', class: 'link' }, 'Como chegar'))),
         el('button', { class: 'bt-sec', onclick: fecharFolhas }, 'Continuar olhando')));
     recarregarCatalogo();
   }
@@ -368,7 +430,7 @@
         el('a', { class: 'info-card', href: linkMapa(), target: '_blank', rel: 'noopener' }, icone('pin', 22),
           el('div', {}, el('strong', {}, c.endereco || ''), el('span', {}, [c.referencia, c.cidade].filter(Boolean).join(' · ')), el('em', {}, 'Como chegar'))),
         el('div', { class: 'info-card' }, icone('clock', 22), el('div', {}, el('strong', {}, 'Horário'), el('span', {}, c.horario || ''))),
-        el('div', { class: 'info-card destaque' }, icone('store', 22), el('div', {}, el('strong', {}, 'Somente retirada'), el('span', {}, 'Não fazemos entrega. Você pede aqui e retira na loja.')))));
+        el('div', { class: 'info-card destaque' }, icone('truck', 22), el('div', {}, el('strong', {}, textoEntrega()), el('span', {}, 'Ou retire na loja, sem taxa. Você pede aqui e finaliza pelo WhatsApp.')))));
     $('#rodape').replaceChildren(
       el('div', { class: 'rodape-marca' }, el('span', { class: 'marca-bela' }, 'Bela'), el('span', { class: 'marca-sub' }, 'intimates')),
       el('div', { class: 'rodape-links' },

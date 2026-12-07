@@ -3,7 +3,7 @@
  * Também traz os dados de exemplo da demonstração.
  */
 (function (raiz) {
-  var CHAVES = { produtos: 'id', movimentos: 'id', vendas: 'id', pedidos: 'codigo', lancamentos: 'id' };
+  var CHAVES = { produtos: 'id', movimentos: 'id', vendas: 'id', pedidos: 'codigo', lancamentos: 'id', clientes: 'whatsapp' };
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function isoLocal(d) {
@@ -22,7 +22,7 @@
 
   function criarBancoLocal(estadoInicial, aoMudar, relogio) {
     var e = estadoInicial || {};
-    ['produtos', 'movimentos', 'vendas', 'pedidos', 'lancamentos'].forEach(function (t) { e[t] = e[t] || []; });
+    ['produtos', 'movimentos', 'vendas', 'pedidos', 'lancamentos', 'clientes'].forEach(function (t) { e[t] = e[t] || []; });
     e.config = e.config || {}; e.segredos = e.segredos || {};
     function mudou() { if (aoMudar) aoMudar(e); }
     return {

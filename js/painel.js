@@ -132,7 +132,7 @@
         el('p', {}, 'Mande para as clientes no WhatsApp, coloque na bio do Instagram e nos stories.'),
         el('div', { class: 'linha-bts' },
           el('button', { class: 'bt-sec', onclick: () => copiar(linkLoja(), 'Link copiado.') }, icone('copy', 17), 'Copiar link'),
-          el('a', { class: 'bt-sec', href: linkWhats('', `Oi! Conheça a loja virtual da ${c.nomeLoja}: escolha suas peças, monte a sacola e mande o pedido pelo WhatsApp. Retirada na loja.\n${linkLoja()}`), target: '_blank', rel: 'noopener' }, icone('whatsapp', 17), 'Enviar no WhatsApp'))));
+          el('a', { class: 'bt-sec', href: linkWhats('', `Oi! Conheça a loja virtual da ${c.nomeLoja}: escolha suas peças, monte a sacola e mande o pedido pelo WhatsApp. Entrega a partir de R$ ${Number(c.entregaMinimo || 0).toFixed(2).replace('.', ',')} ou retirada na loja.\n${linkLoja()}`), target: '_blank', rel: 'noopener' }, icone('whatsapp', 17), 'Enviar no WhatsApp'))));
   }
   function linkLoja() { return new URL(CONEXAO.demo ? './?demo' : './', location.href).href; }
   async function copiar(t, msg) { try { await navigator.clipboard.writeText(t); aviso(msg || 'Copiado.', 'ok'); } catch { prompt('Copie:', t); } }
@@ -230,31 +230,35 @@
   // ---------- pedidos ----------
   function telaPedidos() {
     const todos = S.dados.pedidos;
-    const abas = [['novo', 'Novos'], ['separado', 'Separados'], ['retirado', 'Retirados'], ['cancelado', 'Cancelados']];
+    const abas = [['novo', 'Novos'], ['separado', 'Separados'], ['retirado', 'Concluídos'], ['cancelado', 'Cancelados']];
     const lista = todos.filter((p) => p.status === S.abaPedidos);
-    return el('div', { class: 'tela' }, cabeca('Pedidos da loja virtual', 'Quando a cliente envia o pedido pelo WhatsApp, ele aparece aqui. Ao retirar, vira venda e baixa o estoque.'),
+    return el('div', { class: 'tela' }, cabeca('Pedidos da loja virtual', 'Quando a cliente envia o pedido pelo WhatsApp, ele aparece aqui. Ao entregar ou ela retirar, vira venda e baixa o estoque.'),
       el('div', { class: 'abas' }, ...abas.map(([id, nome]) => el('button', { class: S.abaPedidos === id ? 'on' : '', onclick: () => { S.abaPedidos = id; desenhar(); } }, nome, el('span', {}, todos.filter((p) => p.status === id).length)))),
       lista.length ? el('div', { class: 'pedidos' }, ...lista.map(cartaoPedido)) : el('p', { class: 'vazio-p grande' }, 'Nenhum pedido aqui.'));
   }
   function cartaoPedido(p) {
     const c = S.dados.config;
+    const entrega = p.modo === 'entrega', totalP = Number(p.total || 0) + Number(p.taxa || 0);
     const msgCliente = p.status === 'separado'
-      ? `Oi, ${p.cliente.split(' ')[0]}! Seu pedido ${p.codigo} da ${c.nomeLoja} está separado e pronto para retirar. Total ${fmt.dinheiro(p.total)}. Endereço: ${c.endereco}, ${c.cidade}. ${c.horario}`
+      ? (entrega ? `Oi, ${p.cliente.split(' ')[0]}! Seu pedido ${p.codigo} da ${c.nomeLoja} está separado e sai para entrega em ${p.endereco}. Total ${fmt.dinheiro(totalP)}.`
+        : `Oi, ${p.cliente.split(' ')[0]}! Seu pedido ${p.codigo} da ${c.nomeLoja} está separado e pronto para retirar. Total ${fmt.dinheiro(totalP)}. Endereço: ${c.endereco}, ${c.cidade}. ${c.horario}`)
       : `Oi, ${p.cliente.split(' ')[0]}! Recebemos o seu pedido ${p.codigo} na ${c.nomeLoja}.`;
     const mudar = async (status, bt, extra = {}) => {
-      await executar(bt, () => chamar('statusPedido', { codigo: p.codigo, status, ...extra }), { separado: 'Pedido separado.', retirado: 'Pedido retirado e venda registrada.', cancelado: 'Pedido cancelado.', novo: 'Pedido reaberto.' }[status]);
+      await executar(bt, () => chamar('statusPedido', { codigo: p.codigo, status, ...extra }), { separado: 'Pedido separado.', retirado: 'Pedido concluído e venda registrada.', cancelado: 'Pedido cancelado.', novo: 'Pedido reaberto.' }[status]);
       await recarregar();
     };
     return el('article', { class: `pedido ${p.status}` },
       el('div', { class: 'pedido-topo' }, el('strong', {}, p.codigo), el('span', {}, `${fmt.dataCurta(p.criadoEm)} ${fmt.hora(p.criadoEm)}`)),
       el('h3', {}, p.cliente), p.whatsapp ? el('span', { class: 'sub' }, fmt.whats(p.whatsapp)) : null,
+      el('p', { class: `modo-pedido ${entrega ? 'entrega' : ''}` }, icone(entrega ? 'truck' : 'store', 16), entrega ? el('span', {}, el('b', {}, 'Entrega: '), p.endereco || 'endereço não informado') : el('b', {}, 'Retira na loja')),
       el('ul', {}, ...p.itens.map((i) => el('li', {}, `${i.q}x ${i.nome}${i.k !== 'Único' ? ` (${i.k})` : ''}`, el('b', {}, fmt.dinheiro(i.preco * i.q))))),
-      el('div', { class: 'pedido-total' }, el('span', {}, `Pagamento: ${p.pagamento || 'a combinar'}`), el('strong', {}, fmt.dinheiro(p.total))),
+      el('div', { class: 'pedido-total' }, el('span', {}, `Pagamento: ${p.pagamento || 'a combinar'}`), el('strong', {}, fmt.dinheiro(totalP))),
+      Number(p.taxa) ? el('p', { class: 'obs' }, `Inclui ${fmt.dinheiro(p.taxa)} de entrega.`) : null,
       p.obs ? el('p', { class: 'obs' }, p.obs) : null,
       el('div', { class: 'linha-bts' },
         p.whatsapp ? el('a', { class: 'bt-sec', href: linkWhats(p.whatsapp.length <= 11 ? '55' + p.whatsapp : p.whatsapp, msgCliente), target: '_blank', rel: 'noopener' }, icone('whatsapp', 16), 'Chamar') : null,
         p.status === 'novo' ? el('button', { class: 'bt-sec', onclick: (e) => mudar('separado', e.currentTarget) }, icone('package', 16), 'Separei') : null,
-        p.status === 'novo' || p.status === 'separado' ? el('button', { class: 'bt-sec forte', onclick: (e) => retirar(p, e.currentTarget, mudar) }, icone('check', 16), 'Retirou') : null,
+        p.status === 'novo' || p.status === 'separado' ? el('button', { class: 'bt-sec forte', onclick: (e) => retirar(p, e.currentTarget, mudar) }, icone('check', 16), entrega ? 'Entregue' : 'Retirou') : null,
         p.status === 'novo' || p.status === 'separado' ? el('button', { class: 'bt-sec', onclick: (e) => { if (confirm('Cancelar este pedido? As peças voltam a aparecer como disponíveis.')) mudar('cancelado', e.currentTarget); } }, 'Cancelar') : null,
         p.status === 'cancelado' ? el('button', { class: 'bt-sec', onclick: (e) => mudar('novo', e.currentTarget) }, 'Reabrir') : null));
   }
@@ -263,8 +267,8 @@
     let pag = pags.includes(p.pagamento) ? p.pagamento : pags[0];
     const desc = el('input', { type: 'text', inputmode: 'decimal', placeholder: '0,00' });
     const chips = el('div', { class: 'chips' }, ...pags.map((x) => el('button', { class: `chip ${x === pag ? 'sel' : ''}`, onclick: (e) => { pag = x; $$('.chip', chips).forEach((b) => b.classList.toggle('sel', b === e.currentTarget)); } }, x)));
-    const ok = el('button', { class: 'bt-principal', onclick: async () => { await mudar('retirado', ok, { pagamento: pag, desconto: lerNumero(desc.value) }); fecharModal(); } }, icone('check', 18), `Confirmar ${fmt.dinheiro(p.total)}`);
-    modal(`Retirada do pedido ${p.codigo}`, el('p', { class: 'rotulo' }, 'Como ela pagou?'), chips, el('label', {}, 'Desconto (R$)'), desc, ok);
+    const ok = el('button', { class: 'bt-principal', onclick: async () => { await mudar('retirado', ok, { pagamento: pag, desconto: lerNumero(desc.value) }); fecharModal(); } }, icone('check', 18), `Confirmar ${fmt.dinheiro(Number(p.total || 0) + Number(p.taxa || 0))}`);
+    modal(`${p.modo === 'entrega' ? 'Entrega' : 'Retirada'} do pedido ${p.codigo}`, el('p', { class: 'rotulo' }, 'Como ela pagou?'), chips, el('label', {}, 'Desconto (R$)'), desc, ok);
   }
 
   // ---------- produtos ----------
@@ -556,6 +560,7 @@
       return el('div', { class: 'campo' }, el('label', {}, rot), box, dica ? el('small', {}, dica) : null);
     };
     const pedidos = el('input', { type: 'checkbox', checked: c.pedidosAbertos !== 'não' });
+    const entregas = el('input', { type: 'checkbox', checked: c.entregaAtiva !== 'não' });
     const cats = JSON.parse(JSON.stringify(S.dados.categorias));
     const catsBox = el('div', { class: 'cats-ed' });
     const desenharCats = () => catsBox.replaceChildren(...cats.map((x, i) => el('div', { class: 'cat-ed' },
@@ -565,7 +570,7 @@
     el('button', { class: 'bt-mini', onclick: () => { cats.splice(cats.length - 1, 0, { id: 'c' + Date.now().toString(36), nome: '', icone: 'tag', adulto: false }); desenharCats(); $$('.cat-ed input', catsBox).slice(-3)[0].focus(); } }, icone('plus', 14), 'Nova categoria'));
     desenharCats();
     const salvar = el('button', { class: 'bt-principal', onclick: async () => {
-      const dados = { categorias: cats.filter((x) => x.nome.trim()), pedidosAbertos: pedidos.checked ? 'sim' : 'não' };
+      const dados = { categorias: cats.filter((x) => x.nome.trim()), pedidosAbertos: pedidos.checked ? 'sim' : 'não', entregaAtiva: entregas.checked ? 'sim' : 'não' };
       Object.keys(f).forEach((k) => { dados[k] = f[k].value; });
       await executar(salvar, () => chamar('config', dados), 'Ajustes salvos. A loja já mostra as mudanças.');
       await recarregar();
@@ -585,9 +590,12 @@
         el('div', { class: 'duas-col' }, campo('referencia', 'Ponto de referência', { maxlength: 80 }), campo('cidade', 'Cidade', { maxlength: 60 })),
         campo('mapa', 'Link do Google Maps (opcional)', { maxlength: 400, placeholder: 'https://maps.app.goo.gl/...' }, 'No Maps, procure a loja, toque em Compartilhar e cole aqui.'),
         campo('horario', 'Horário de funcionamento', { maxlength: 160 })),
+      el('section', { class: 'caixa form' }, el('h2', {}, icone('truck', 18), 'Entrega'),
+        el('label', { class: 'troca' }, entregas, el('span', {}, el('strong', {}, 'Fazer entregas'), el('small', {}, 'Desligado, a loja só oferece retirada.'))),
+        el('div', { class: 'duas-col' }, campo('entregaMinimo', 'Compra mínima para entrega (R$)', { inputmode: 'decimal', maxlength: 8 }, 'A cliente vê quanto falta para liberar.'), campo('taxaEntrega', 'Taxa de entrega (R$)', { inputmode: 'decimal', maxlength: 8 }, 'Deixe 0 para entrega grátis.')),
+        campo('entregaArea', 'Onde entrega', { maxlength: 120 }, 'Só para você lembrar. Ex.: zona urbana de Guaraciaba.')),
       el('section', { class: 'caixa form' }, el('h2', {}, icone('bag', 18), 'Pedidos e retirada'),
         el('label', { class: 'troca' }, pedidos, el('span', {}, el('strong', {}, 'Receber pedidos pela loja virtual'), el('small', {}, 'Desligue nas férias ou quando não puder separar.'))),
-        campo('avisoRetirada', 'Aviso de retirada', { maxlength: 160 }),
         campo('prazoReserva', 'Dias que o pedido fica separado', { inputmode: 'numeric', maxlength: 2 }),
         campo('pagamentos', 'Formas de pagamento (separadas por vírgula)', { maxlength: 200 }),
         campo('chavePix', 'Chave Pix (só aparece para você)', { maxlength: 100 })),
@@ -595,7 +603,6 @@
         imagem('logo', 'Logo', 'Fundo transparente fica melhor. Sem logo, aparece o nome em letra dourada.'),
         imagem('capa', 'Foto de capa', 'Foto deitada (horizontal) de uma peça ou da loja.'),
         campo('slogan', 'Frase principal', { maxlength: 90 }),
-        campo('mensagemTopo', 'Texto abaixo da frase', { maxlength: 200, rows: 2 }),
         campo('corPrimaria', 'Cor de destaque', { type: 'color' })),
       el('section', { class: 'caixa form' }, el('h2', {}, icone('list', 18), 'Categorias'),
         el('p', { class: 'dica' }, 'Marque +18 nas categorias de sex shop: a loja pede confirmação de idade e não mistura esses itens com o resto.'), catsBox),

@@ -49,12 +49,17 @@ var CONFIG_PADRAO = {
   margemMinima: '10',
   estoqueMinimo: '2',
   pedidosAbertos: 'sim',
+  entregaAtiva: 'sim',
+  entregaMinimo: '20',
+  taxaEntrega: '0',
+  entregaArea: 'Guaraciaba do Norte',
   mensagemTopo: 'Escolha, monte sua sacola e envie o pedido pelo WhatsApp. Separamos para você retirar na loja.'
 };
 
 // O que a vitrine pública pode ver da configuração.
 var CONFIG_PUBLICA = ['nomeLoja', 'slogan', 'whatsapp', 'instagram', 'endereco', 'referencia', 'cidade', 'mapa', 'horario',
-  'avisoRetirada', 'prazoReserva', 'pagamentos', 'logo', 'capa', 'corPrimaria', 'categorias', 'pedidosAbertos', 'mensagemTopo'];
+  'avisoRetirada', 'prazoReserva', 'pagamentos', 'logo', 'capa', 'corPrimaria', 'categorias', 'pedidosAbertos', 'mensagemTopo',
+  'entregaAtiva', 'entregaMinimo', 'taxaEntrega', 'entregaArea'];
 
 var CATEGORIAS_DESPESA = ['Compra de mercadoria', 'Aluguel', 'Energia e água', 'Internet e telefone', 'Embalagens',
   'Marketing e anúncios', 'Taxas de cartão', 'Funcionários', 'Retirada da dona', 'Impostos', 'Outros gastos'];
@@ -64,6 +69,7 @@ function criarNucleo(banco) {
   // ---------- utilidades ----------
   function num(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
   function din(v) { return Math.round(num(v) * 100) / 100; }
+  function reais(v) { return 'R$ ' + din(v).toFixed(2).replace('.', ','); }
   function int(v) { return Math.round(num(v)); }
   function txt(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 200); }
   function txtLongo(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max || 2000); }
@@ -167,6 +173,10 @@ function criarNucleo(banco) {
     if (c.pedidosAbertos === 'não') erro('A loja não está recebendo pedidos agora. Fale com a gente pelo WhatsApp.');
     var nome = txt(d.cliente, 80), whats = soDigitos(d.whatsapp).slice(0, 15);
     if (nome.length < 2) erro('Informe o seu nome para separarmos o pedido.');
+    if (whats.length < 10) erro('Informe o seu WhatsApp com DDD para a loja confirmar o pedido.');
+    var entrega = d.modo === 'entrega', endereco = entrega ? txtLongo(d.endereco, 240) : '';
+    if (entrega && c.entregaAtiva === 'não') erro('A loja não está fazendo entregas agora. Escolha retirar na loja.');
+    if (entrega && endereco.length < 8) erro('Informe o endereço completo para a entrega.');
     var itens = Array.isArray(d.itens) ? d.itens.slice(0, 40) : [];
     if (!itens.length) erro('A sacola está vazia.');
     var reservas = reservados(), faltas = [], linhas = [], total = 0;
@@ -181,13 +191,19 @@ function criarNucleo(banco) {
       total += preco * q;
     });
     if (faltas.length) erro('Alguns itens mudaram: ' + faltas.join('; ') + '. Atualize a sacola e tente de novo.');
+    var minimo = Math.max(0, num(c.entregaMinimo)), taxa = entrega ? Math.max(0, num(c.taxaEntrega)) : 0;
+    if (entrega && total < minimo) erro('A entrega vale para compras a partir de ' + reais(minimo) + '. Faltam ' + reais(minimo - total) + '.');
+    // A cliente fica cadastrada pelo WhatsApp: na próxima compra a loja já tem nome e endereço.
+    var antiga = banco.ler('clientes').filter(function (x) { return String(x.whatsapp) === whats; })[0];
+    banco.salvar('clientes', { whatsapp: whats, nome: nome, endereco: endereco || (antiga ? antiga.endereco : ''), criadoEm: antiga ? antiga.criadoEm : banco.agora(), atualizadoEm: banco.agora(), pedidos: (antiga ? int(antiga.pedidos) : 0) + 1 });
     var codigo = 'P' + banco.agora().slice(8, 10) + banco.uuid().replace(/\D/g, '').slice(0, 4);
     var pagamento = txt(d.pagamento, 40);
     banco.inserir('pedidos', {
       codigo: codigo, criadoEm: banco.agora(), cliente: nome, whatsapp: whats, itens: JSON.stringify(linhas), total: din(total),
-      pagamento: pagamento, obs: txtLongo(d.obs, 300), status: 'novo', vendaId: '', atualizadoEm: banco.agora()
+      pagamento: pagamento, obs: txtLongo(d.obs, 300), status: 'novo', vendaId: '', atualizadoEm: banco.agora(),
+      modo: entrega ? 'entrega' : 'retirada', endereco: endereco, taxa: din(taxa)
     });
-    return { codigo: codigo, itens: linhas, total: din(total), validade: somarDias(hoje(), int(c.prazoReserva) || 2) };
+    return { codigo: codigo, itens: linhas, total: din(total), taxa: din(taxa), modo: entrega ? 'entrega' : 'retirada', validade: somarDias(hoje(), int(c.prazoReserva) || 2) };
   }
 
   // ---------- acesso ao painel ----------
@@ -516,6 +532,10 @@ function criarNucleo(banco) {
         v = soDigitos(v);
         if (v.length === 10 || v.length === 11) v = '55' + v;
         if (v.length < 12) erro('WhatsApp inválido. Use DDD + número.');
+      } else if (k === 'entregaMinimo' || k === 'taxaEntrega') {
+        v = String(Math.max(0, din(v)));
+      } else if (k === 'entregaAtiva') {
+        v = v === 'não' ? 'não' : 'sim';
       } else if (k === 'corPrimaria') {
         v = /^#[0-9a-fA-F]{6}$/.test(v) ? v : CONFIG_PADRAO.corPrimaria;
       } else if (k === 'logo' || k === 'capa' || k === 'mapa') {
