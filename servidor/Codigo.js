@@ -209,6 +209,7 @@ function preparar_() {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bela Intimates')
     .addItem('Criar ou trocar a senha do painel', 'menuSenha')
+    .addItem('Testar a senha do painel', 'menuTestarSenha')
     .addItem('Preparar as abas', 'prepararAbas')
     .addToUi();
 }
@@ -217,12 +218,26 @@ function menuSenha() {
   var ui = SpreadsheetApp.getUi();
   var r = ui.prompt('Senha do painel', 'Digite a nova senha (mínimo 6 caracteres). Todos os aparelhos vão precisar entrar de novo.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
-  var s = r.getResponseText();
+  var s = r.getResponseText().trim();
   if (s.length < 6) { ui.alert('A senha precisa ter pelo menos 6 caracteres.'); return; }
+  // Pede de novo: um erro de digitação aqui deixava a dona trancada fora do painel.
+  var r2 = ui.prompt('Senha do painel', 'Digite a mesma senha de novo para confirmar.', ui.ButtonSet.OK_CANCEL);
+  if (r2.getSelectedButton() !== ui.Button.OK) return;
+  if (r2.getResponseText().trim() !== s) { ui.alert('As duas senhas não são iguais. Nada foi trocado; tente de novo.'); return; }
   preparar_();
   criarNucleo(banco_()).definirSenha(s);
-  PropertiesService.getScriptProperties().deleteProperty('bela_falhas');
+  PropertiesService.getScriptProperties().setProperty('bela_falhas', JSON.stringify({ n: 0, ate: 0 }));
   ui.alert('Senha definida. Use-a para entrar no painel.');
+}
+
+// Confere se uma senha é a que está gravada, sem gastar tentativa e sem trancar o painel.
+function menuTestarSenha() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Testar a senha do painel', 'Digite a senha que você usa no painel.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var ok = criarNucleo(banco_()).conferirSenha(r.getResponseText());
+  PropertiesService.getScriptProperties().setProperty('bela_falhas', JSON.stringify({ n: 0, ate: 0 }));
+  ui.alert(ok ? 'Senha certa. Se o painel recusar, recarregue a página do painel.' : 'Essa não é a senha gravada. Use "Criar ou trocar a senha do painel".');
 }
 
 // Para rodar pelo editor na instalação: autoriza Planilha e Drive e cria abas e pasta.
