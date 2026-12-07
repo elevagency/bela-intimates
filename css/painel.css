@@ -276,3 +276,8 @@ input[type=color] { width: 64px; height: 44px; border: 1.5px solid var(--linha);
 .extrato li.saida b { color: var(--berry); }
 .extrato b { font-size: 14px; white-space: nowrap; }
 .link-loja .linha-bts .bt-sec { flex: 1 1 160px; }
+
+/* entrega ou retirada no pedido */
+.modo-pedido { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 2px; padding: 9px 11px; border-radius: 10px; background: #f4efe9; font-size: 13.5px; }
+.modo-pedido.entrega { background: #fbf5e8; color: #5e4512; }
+.modo-pedido .ic { flex: none; margin-top: 1px; }
