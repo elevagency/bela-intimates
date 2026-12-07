@@ -50,16 +50,12 @@
     const marca = $('#marca');
     if (fotoSegura(c.logo)) marca.replaceChildren(el('img', { src: fotoSegura(c.logo), alt: c.nomeLoja, class: 'marca-img' }));
     const hero = $('#hero');
-    hero.replaceChildren();
-    if (fotoSegura(c.capa)) hero.append(el('img', { src: fotoSegura(c.capa), alt: '', class: 'hero-img' }));
-    hero.append(el('div', { class: 'hero-txt' },
-      el('p', { class: 'hero-kicker' }, 'Coleção da semana'),
-      el('h1', {}, c.slogan || 'Moda íntima, fitness e praia'),
-      el('p', { class: 'hero-sub' }, c.mensagemTopo || ''),
+    // Topo enxuto: só os três selos (pedido da dona em 07/12).
+    hero.replaceChildren(el('h1', { class: 'sr' }, c.nomeLoja || 'Bela Intimates'),
       el('div', { class: 'hero-selos' },
-        el('span', {}, icone('store', 16), 'Retirada na loja'),
-        el('span', {}, icone('whatsapp', 16), 'Pedido pelo WhatsApp'),
-        el('span', {}, icone('shield', 16), 'Embalagem discreta'))));
+        el('span', {}, el('i', {}, icone('store', 16)), 'Retirada na loja'),
+        el('span', {}, el('i', {}, icone('whatsapp', 16)), 'Pedido pelo WhatsApp'),
+        el('span', {}, el('i', {}, icone('shield', 16)), 'Embalagem discreta')));
   }
 
   function montarCats() {
