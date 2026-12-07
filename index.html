@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bela Intimates | Loja virtual</title>
+  <meta name="description" content="Lingerie, moda fitness, praia, pijamas e sex shop em Guaraciaba do Norte. Monte sua sacola e envie o pedido pelo WhatsApp. Retirada na loja.">
+  <meta name="theme-color" content="#0f0b0d">
+  <meta property="og:title" content="Bela Intimates | Loja virtual">
+  <meta property="og:description" content="Monte sua sacola e envie o pedido pelo WhatsApp. Retirada na loja em Guaraciaba do Norte.">
+  <meta property="og:image" content="assets/og.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://drive.google.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'self'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/loja.css">
+</head>
+<body>
+  <div class="faixa" id="faixa"><span id="faixaTexto">Somente retirada na loja</span></div>
+  <header class="topo">
+    <a class="marca" href="#" id="marca" aria-label="Início">
+      <span class="marca-bela">Bela</span><span class="marca-sub">intimates</span>
+    </a>
+    <div class="topo-acoes">
+      <button class="bt-ico" id="btBusca" aria-label="Buscar"></button>
+      <button class="bt-ico bt-sacola" id="btSacola" aria-label="Abrir sacola"><span class="bolha" id="contSacola" hidden>0</span></button>
+    </div>
+  </header>
+  <div class="busca" id="busca" hidden>
+    <input type="search" id="campoBusca" placeholder="Buscar conjunto, legging, pijama..." autocomplete="off" enterkeyhint="search">
+  </div>
+
+  <main id="app">
+    <section class="hero" id="hero"></section>
+    <nav class="cats" id="cats" aria-label="Categorias"></nav>
+    <section class="ofertas" id="ofertas" hidden></section>
+    <div class="barra-lista">
+      <h2 id="tituloLista">Tudo</h2>
+      <label class="ordem"><span class="sr">Ordenar</span>
+        <select id="ordem">
+          <option value="destaque">Em destaque</option>
+          <option value="novos">Novidades</option>
+          <option value="menor">Menor preço</option>
+          <option value="maior">Maior preço</option>
+          <option value="vendidos">Mais vendidos</option>
+        </select>
+      </label>
+    </div>
+    <section class="grade" id="grade" aria-live="polite"></section>
+    <p class="vazio" id="vazio" hidden>Nada por aqui com esse filtro. Tente outra categoria.</p>
+    <section class="loja-info" id="lojaInfo"></section>
+  </main>
+
+  <footer class="rodape" id="rodape"></footer>
+
+  <button class="sacola-flutuante" id="sacolaFlutuante" hidden></button>
+  <div class="veu" id="veu" hidden></div>
+  <section class="folha" id="folhaProduto" role="dialog" aria-modal="true" aria-label="Produto" hidden></section>
+  <aside class="gaveta" id="gaveta" role="dialog" aria-modal="true" aria-label="Sacola" hidden></aside>
+  <div class="modal18" id="modal18" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/nucleo.js"></script>
+  <script src="js/banco-local.js"></script>
+  <script src="js/comum.js"></script>
+  <script src="js/loja.js"></script>
+</body>
+</html>
