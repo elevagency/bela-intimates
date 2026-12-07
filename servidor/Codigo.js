@@ -28,9 +28,15 @@ var TABELAS = {
   },
   pedidos: {
     aba: 'Pedidos', chave: 'codigo',
-    campos: ['codigo', 'criadoEm', 'cliente', 'whatsapp', 'total', 'pagamento', 'status', 'itens', 'obs', 'vendaId', 'atualizadoEm'],
-    titulos: ['Código', 'Criado em', 'Cliente', 'WhatsApp', 'Total (R$)', 'Pagamento', 'Situação', 'Itens (não editar)', 'Observação', 'Venda', 'Atualizado em'],
-    larguras: [90, 140, 180, 120, 90, 120, 90, 320, 220, 110, 140], dinheiro: [4], ocultas: []
+    campos: ['codigo', 'criadoEm', 'cliente', 'whatsapp', 'total', 'pagamento', 'status', 'itens', 'obs', 'vendaId', 'atualizadoEm', 'modo', 'endereco', 'taxa'],
+    titulos: ['Código', 'Criado em', 'Cliente', 'WhatsApp', 'Total (R$)', 'Pagamento', 'Situação', 'Itens (não editar)', 'Observação', 'Venda', 'Atualizado em', 'Entrega ou retirada', 'Endereço de entrega', 'Taxa de entrega (R$)'],
+    larguras: [90, 140, 180, 120, 90, 120, 90, 320, 220, 110, 140, 110, 300, 110], dinheiro: [4, 13], ocultas: []
+  },
+  clientes: {
+    aba: 'Clientes', chave: 'whatsapp',
+    campos: ['whatsapp', 'nome', 'endereco', 'pedidos', 'criadoEm', 'atualizadoEm'],
+    titulos: ['WhatsApp', 'Nome', 'Endereço', 'Pedidos', 'Cadastro em', 'Último pedido'],
+    larguras: [130, 200, 340, 80, 140, 140], dinheiro: [], ocultas: []
   },
   lancamentos: {
     aba: 'Financeiro', chave: 'id',
@@ -40,7 +46,7 @@ var TABELAS = {
   },
   config: { aba: 'Config', chave: 'chave', campos: ['chave', 'valor'], titulos: ['Chave', 'Valor'], larguras: [180, 600], dinheiro: [], ocultas: [] }
 };
-var VERSAO_SERVIDOR = '1.0.0';
+var VERSAO_SERVIDOR = '1.1.0';
 var PASTA_FOTOS = 'Bela Intimates - fotos';
 
 function doPost(e) {
@@ -195,9 +201,14 @@ function preparar_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('bela_preparada') === VERSAO_SERVIDOR) return;
   var planilha = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(TABELAS).forEach(function (t) { if (!planilha.getSheetByName(TABELAS[t].aba)) formatarAba_(planilha, TABELAS[t]); });
+  // Cria as abas que faltam e atualiza os títulos das que ganharam colunas novas.
+  Object.keys(TABELAS).forEach(function (t) {
+    var d = TABELAS[t], sh = planilha.getSheetByName(d.aba);
+    if (!sh) formatarAba_(planilha, d);
+    else if (sh.getLastColumn() < d.campos.length) formatarAba_(planilha, d);
+  });
   // Números ficam como número nas colunas de dinheiro e quantidade.
-  [['produtos', ['preco', 'precoPromo', 'custo', 'estoque', 'vendidos']], ['movimentos', ['qtd', 'saldo', 'custoUnit']], ['vendas', ['total', 'subtotal', 'desconto', 'custo']], ['pedidos', ['total']], ['lancamentos', ['valor']]].forEach(function (par) {
+  [['produtos', ['preco', 'precoPromo', 'custo', 'estoque', 'vendidos']], ['movimentos', ['qtd', 'saldo', 'custoUnit']], ['vendas', ['total', 'subtotal', 'desconto', 'custo']], ['pedidos', ['total', 'taxa']], ['clientes', ['pedidos']], ['lancamentos', ['valor']]].forEach(function (par) {
     var d = TABELAS[par[0]], sh = planilha.getSheetByName(d.aba);
     par[1].forEach(function (c) { var i = d.campos.indexOf(c); sh.getRange(2, i + 1, sh.getMaxRows() - 1, 1).setNumberFormat(d.dinheiro.indexOf(i) >= 0 ? '"R$" #,##0.00' : '0'); });
   });
