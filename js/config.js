@@ -3,5 +3,5 @@
  * Depois de implantar o Apps Script, cole aqui o URL que termina em /exec.
  */
 window.BELA_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbzvWaQmzpOIc8qPENZ6zL-2tjbpbB3AVe_UvvoN6IQhMSpHWGCZ3HGSvFAE0WoOjLmXhw/exec'
+  API_URL: 'https://script.google.com/macros/s/AKfycbyH7mS6c23BY9kyOv6O3OuWwgK6hhyfNRa8PWY8YjkFcZiVILPk4nfYye23jWT_eDoJhA/exec'
 };
