@@ -192,8 +192,12 @@ function criarNucleo(banco) {
 
   // ---------- acesso ao painel ----------
   function senhaDefinida() { return !!banco.segredo('senhaHash'); }
+  // Espaços nas pontas e acentos digitados de jeitos diferentes não podem derrubar a senha.
+  function limparSenha(s) { s = String(s || '').trim(); return s.normalize ? s.normalize('NFC') : s; }
+  function conferirSenha(s) { return banco.hash(banco.segredo('senhaSal') + '|' + limparSenha(s)) === banco.segredo('senhaHash'); }
   function definirSenha(nova) {
-    if (String(nova || '').length < 6) erro('A senha precisa ter pelo menos 6 caracteres.');
+    nova = limparSenha(nova);
+    if (nova.length < 6) erro('A senha precisa ter pelo menos 6 caracteres.');
     var sal = banco.uuid();
     banco.segredo('senhaSal', sal);
     banco.segredo('senhaHash', banco.hash(sal + '|' + nova));
@@ -205,7 +209,7 @@ function criarNucleo(banco) {
     if (falhas.ate && falhas.ate > Date.now()) erro('Muitas tentativas. Espere 10 minutos e tente de novo.');
     // A senha nasce pelo menu da planilha (ou pelo instalador), nunca pela primeira pessoa que abrir o painel.
     if (!senhaDefinida()) erro('O painel ainda não tem senha. Crie pelo menu "Bela Intimates" da planilha.');
-    if (banco.hash(banco.segredo('senhaSal') + '|' + senha) !== banco.segredo('senhaHash')) {
+    if (!conferirSenha(senha)) {
       falhas.n = (falhas.n || 0) + 1;
       if (falhas.n >= 5) falhas = { n: 0, ate: Date.now() + 10 * 60000 };
       banco.segredo('falhas', JSON.stringify(falhas));
@@ -550,9 +554,9 @@ function criarNucleo(banco) {
           case 'acao': return aplicarAcao(d);
           case 'config': return salvarConfig(d);
           case 'trocarSenha': {
-            if (banco.hash(banco.segredo('senhaSal') + '|' + String(d.atual || '')) !== banco.segredo('senhaHash')) erro('A senha atual não confere.');
+            if (!conferirSenha(d.atual)) erro('A senha atual não confere.');
             definirSenha(String(d.nova || ''));
-            return entrar(String(d.nova));
+            return entrar(limparSenha(d.nova));
           }
           default: erro('Ação desconhecida.');
         }
@@ -566,7 +570,7 @@ function criarNucleo(banco) {
     }
   }
 
-  return { processar: processar, definirSenha: definirSenha, catalogo: catalogo, _analiseParados: analiseParados };
+  return { processar: processar, definirSenha: definirSenha, conferirSenha: conferirSenha, catalogo: catalogo, _analiseParados: analiseParados };
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = { criarNucleo: criarNucleo, CONFIG_PADRAO: CONFIG_PADRAO, CATEGORIAS_PADRAO: CATEGORIAS_PADRAO };
