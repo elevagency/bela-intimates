@@ -43,15 +43,13 @@ a { color: inherit; }
 .busca input { width: 100%; height: 46px; border-radius: 23px; border: 1px solid rgba(201, 164, 92, .4); background: #1c1518; color: #fff; padding: 0 18px; font: inherit; font-size: 16px; outline: none; }
 .busca input:focus { border-color: var(--ouro); }
 
-/* hero */
-.hero { position: relative; background: radial-gradient(120% 120% at 85% 0%, #3a1f2b 0%, var(--preto) 55%); color: #fff; overflow: hidden; }
-.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
-.hero-txt { position: relative; padding: 30px 20px 26px; max-width: 760px; }
-.hero-kicker { margin: 0 0 6px; color: var(--ouro); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; }
-.hero h1 { margin: 0; font-family: var(--serifa); font-weight: 500; font-size: clamp(30px, 7.4vw, 54px); line-height: 1.04; }
-.hero-sub { margin: 12px 0 18px; color: #d9cdd1; font-size: 15px; max-width: 520px; }
-.hero-selos { display: flex; flex-wrap: wrap; gap: 8px; }
-.hero-selos span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 30px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(201, 164, 92, .35); font-size: 12.5px; font-weight: 600; color: var(--ouro-claro); }
+/* topo enxuto: só os selos */
+.hero { background: var(--preto); border-bottom: 1px solid rgba(201, 164, 92, .18); }
+.hero-selos { display: flex; gap: 10px; overflow-x: auto; padding: 10px 14px; scrollbar-width: none; }
+.hero-selos::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .hero-selos { justify-content: center; } }
+.hero-selos span { flex: none; display: inline-flex; align-items: center; gap: 9px; padding: 6px 16px 6px 6px; border-radius: 30px; background: #1a1416; border: 1px solid rgba(201, 164, 92, .3); font-size: 13px; font-weight: 600; color: var(--ouro-claro); white-space: nowrap; }
+.hero-selos i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(201, 164, 92, .12); border: 1px solid rgba(201, 164, 92, .3); color: var(--ouro-claro); }
 
 /* categorias no estilo destaques */
 .cats { display: flex; gap: 14px; overflow-x: auto; padding: 18px 16px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
